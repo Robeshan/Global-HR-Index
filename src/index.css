@@ -1,0 +1,149 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Map compiled arbitrary hex classes from the old theme to Geometric Balance's pristine slate-and-indigo palette */
+.bg-\[\#F7F5EF\] {
+  background-color: #f8fafc !important; /* slate-50 */
+}
+
+.bg-\[\#151515\] {
+  background-color: #0f172a !important; /* slate-900 */
+}
+
+.bg-black {
+  background-color: #0f172a !important; /* slate-900 */
+}
+
+.text-\[\#111111\] {
+  color: #0f172a !important; /* slate-900 */
+}
+
+.text-\[\#F7F5EF\] {
+  color: #f8fafc !important; /* slate-50 */
+}
+
+.text-\[\#667085\] {
+  color: #64748b !important; /* slate-500 */
+}
+
+.border-\[\#E8E5DC\] {
+  border-color: #e2e8f0 !important; /* slate-200 */
+}
+
+.border-\[\#151515\] {
+  border-color: #0f172a !important; /* slate-900 */
+}
+
+.decoration-\[\#8BAE7C\] {
+  text-decoration-color: #4f46e5 !important; /* indigo-600 wavy line */
+}
+
+/* Convert all green/gold accents into indigo-600 */
+.text-\[\#446633\] {
+  color: #4f46e5 !important; /* indigo-600 */
+}
+
+.bg-\[\#EBF7E7\] {
+  background-color: #e0e7ff !important; /* indigo-100 */
+}
+
+.border-\[\#8BAE7C\] {
+  border-color: #c7d2fe !important; /* indigo-200 */
+}
+
+.bg-\[\#8BAE7C\] {
+  background-color: #4f46e5 !important; /* indigo-600 */
+}
+
+/* Golden/yellow badges to slate/indigo elements */
+.bg-\[\#FFF9E6\] {
+  background-color: #e0e7ff !important; /* indigo-100 */
+}
+
+.border-\[\#E7C76F\] {
+  border-color: #c7d2fe !important; /* indigo-200 */
+}
+
+.text-\[\#8A6D29\] {
+  color: #4f46e5 !important; /* indigo-600 */
+}
+
+.border-\[\#FFEBB3\] {
+  border-color: #c7d2fe !important; /* indigo-200 */
+}
+
+.text-\[\#A29BFE\] {
+  color: #818cf8 !important; /* indigo-400 */
+}
+
+.bg-\[\#333\] {
+  background-color: #1e293b !important; /* slate-800 */
+}
+
+.hover\:bg-\[\#333\]:hover {
+  background-color: #1e293b !important;
+}
+
+.hover\:text-white:hover {
+  color: #818cf8 !important; /* soft indigo */
+}
+
+/* Additional newly found beige and rust border/background variables */
+.border-\[\#F1EFE9\] {
+  border-color: #f1f5f9 !important; /* slate-100 - crisp, thin gray borders */
+}
+
+.to-\[\#FCF9F2\] {
+  --tw-gradient-to: #f8fafc !important; /* slate-50 - smooth gradient end */
+}
+
+.bg-\[\#FCFAF5\] {
+  background-color: #f8fafc !important; /* slate-50 - card/panel offsets */
+}
+
+.bg-\[\#FCF4E3\] {
+  background-color: #f5f3ff !important; /* purple-50/indigo-light */
+}
+
+.text-\[\#B87A00\] {
+  color: #6366f1 !important; /* indigo-500 */
+}
+
+.border-\[\#C5BFA5\] {
+  border-color: #cbd5e1 !important; /* slate-300 dashed advertising border */
+}
+
+.hover\:bg-\[\#FAF4E5\]:hover {
+  background-color: #f1f5f9 !important; /* slate-100 ad hover */
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Beautiful fading entering transition animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

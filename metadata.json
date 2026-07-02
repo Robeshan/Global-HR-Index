@@ -1,0 +1,6 @@
+{
+  "name": "HR Index - Global HR Directory",
+  "description": "Discover, compare, and rank the best HR software, recruitment agencies, EOR providers, and HR services worldwide.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

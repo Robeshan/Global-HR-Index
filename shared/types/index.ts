@@ -4,6 +4,8 @@ export * from './review';
 export * from './badge';
 export * from './vendorArticle';
 export * from './lead';
+export * from './ads';
+export * from './cms';
 
 // Re-export any legacy or shared names if needed
 export interface BlogPost {

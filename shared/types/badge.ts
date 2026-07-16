@@ -7,6 +7,9 @@ export interface Badge {
   type: BadgeType;
   description: string;
   requirement: string;
+  status: 'Active' | 'Inactive';
+  display_order: number;
+  image_url?: string;
   design_style: {
     bgColor: string;
     textColor: string;

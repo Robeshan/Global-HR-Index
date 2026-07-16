@@ -9,6 +9,11 @@ export interface User {
   created_at: string;
 }
 
+export interface CompanyService {
+  name: string;
+  percentage: number;
+}
+
 export interface Company {
   id: string;
   name: string;
@@ -23,6 +28,8 @@ export interface Company {
   company_size: string; // '1-10', '11-50', '51-200', '201-500', '500+'
   main_category_id: string;
   subcategories: string[]; // List of category IDs
+  main_services?: CompanyService[];
+  other_services?: CompanyService[];
   pricing_model: string; // 'Free', 'Subscription', 'Free Trial', 'Pay per Hire', 'Quote Based'
   target_customers: string[]; // ['SMEs', 'Enterprise', 'Startups', 'Agencies']
   languages: string[];
@@ -43,6 +50,7 @@ export interface Category {
   description: string;
   meta_title: string;
   meta_description: string;
+  og_image_url?: string;
 }
 
 export interface CompanyClaim {

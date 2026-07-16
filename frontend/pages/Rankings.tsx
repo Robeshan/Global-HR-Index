@@ -15,7 +15,7 @@ interface RankingsProps {
 }
 
 export const Rankings: React.FC<RankingsProps> = ({ initialSlug, setView }) => {
-  const { companies, reviews } = useApp();
+  const { companies, reviews, rankingConfig, companyBadges, subscriptions } = useApp();
 
   // Navigation / Filters State
   const [scope, setScope] = useState<'global' | 'country' | 'region' | 'annual'>('global');
@@ -63,7 +63,7 @@ export const Rankings: React.FC<RankingsProps> = ({ initialSlug, setView }) => {
       categorySlug: catFilter ? catFilter : undefined,
       countrySlug: countryFilter,
       region: regionFilter,
-    });
+    }, rankingConfig, companyBadges, subscriptions);
 
     // Special annual list filters
     if (scope === 'annual') {
@@ -83,7 +83,7 @@ export const Rankings: React.FC<RankingsProps> = ({ initialSlug, setView }) => {
     }
 
     return { sponsored, organic };
-  }, [companies, reviews, scope, selectedCategorySlug, selectedCountrySlug, selectedRegionSlug, selectedAnnualType, selectedYear]);
+  }, [companies, reviews, scope, selectedCategorySlug, selectedCountrySlug, selectedRegionSlug, selectedAnnualType, selectedYear, rankingConfig, companyBadges, subscriptions]);
 
   const totalEligible = rankingResults.sponsored.length + rankingResults.organic.length;
 
@@ -96,6 +96,10 @@ export const Rankings: React.FC<RankingsProps> = ({ initialSlug, setView }) => {
     {
       q: "Do premium or paid users automatically rank #1?",
       a: "No. Paid/Sponsored entries are separated visually and labeled clearly as 'Featured' or 'Sponsored'. The 'Organic Ranking' is strictly mathematical based on the 100-point algorithm."
+    },
+    {
+      q: "How are ranking ties and subscription priorities resolved?",
+      a: "Organic directory listings are prioritized by subscription tiers (Premium/Future Featured, then Starter, then Free). Within each tier, companies are sorted by their organic index score. If multiple companies hold identical index scores, ties are strictly resolved in alphabetical order (A to Z) by company name."
     },
     {
       q: "How can my company claim or submit a profile?",
@@ -248,6 +252,12 @@ export const Rankings: React.FC<RankingsProps> = ({ initialSlug, setView }) => {
               <li>Engagement metrics (10 points)</li>
               <li>Recent freshness (5 points)</li>
             </ul>
+            <div className="border-t border-[#E8E5DC] pt-2.5 mt-2 space-y-1 text-[10px] text-gray-500">
+              <span className="font-extrabold text-black uppercase tracking-wider block mb-1">Tie-Breaker & Paid Order Rules:</span>
+              <p>• Directory positions prioritize company active subscription tier order (Premium & Featured first, then Starter, then Free).</p>
+              <p>• Free users and non-subscribers are ranked in normal score order.</p>
+              <p>• If companies have identical index scores within their tier, they are ranked alphabetically (A to Z) by name.</p>
+            </div>
           </div>
         </div>
 

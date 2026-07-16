@@ -1,7 +1,8 @@
 import React from 'react';
 import { 
   Building2, MessageSquare, Award, Star, ListCollapse, Landmark, 
-  Settings2, ArrowLeft, ShieldAlert, FileEdit, Users, HelpCircle, Mail
+  Settings2, ArrowLeft, ShieldAlert, FileEdit, Users, HelpCircle, Mail,
+  Megaphone, Globe
 } from 'lucide-react';
 
 interface AdminSidebarProps {
@@ -23,6 +24,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'rankings', label: 'Rankings Editor', icon: Star },
     { id: 'badges', label: 'Trust Badges Manager', icon: Award },
     { id: 'blog', label: 'CMS Blog System', icon: FileEdit },
+    { id: 'cms_general', label: 'General CMS Editor', icon: Settings2 },
+    { id: 'seo_manager', label: 'SEO Manager', icon: Globe },
+    { id: 'ads', label: 'Display Ads Queue', icon: Megaphone },
     { id: 'newsletter', label: 'Newsletter Signups', icon: Mail },
   ];
 

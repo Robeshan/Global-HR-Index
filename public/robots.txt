@@ -1,0 +1,54 @@
+# ==============================================================================
+# Global HR Index - Search Engine & AI Crawler Policy
+# Optimized for Google PageRank, Bing Index, and AI Agent Discovery (Perplexity, Gemini, ChatGPT)
+# ==============================================================================
+
+# Default Search Engines (Google, Bing, Yahoo, etc.)
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /api/
+
+# Welcome and whitelist all leading LLM Search & Retrieval Bots
+# ------------------------------------------------------------------------------
+# OpenAI ChatGPT Retrieval Bot
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /api/
+
+# OpenAI User Actions (ChatGPT Link Previews / Browsing)
+User-agent: ChatGPT-User
+Allow: /
+
+# Anthropic Claude Retrieval Bot
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /api/
+
+# Anthropic User Agent
+User-agent: Claude-Web
+Allow: /
+
+# Perplexity AI Crawler
+User-agent: PerplexityBot
+Allow: /
+
+# Google Gemini Web Crawler
+User-agent: Google-Extended
+Allow: /
+
+# Cohere LLM Platform Crawler
+User-agent: cohere-ai
+Allow: /
+
+# Apple Intelligence Crawler
+User-agent: Applebot-Extended
+Allow: /
+
+# Search & AI Sitemap Reference
+Sitemap: https://globalhrindex.com/sitemap.xml

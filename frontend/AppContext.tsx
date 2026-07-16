@@ -1,16 +1,27 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   Company, Category, Review, Badge, CompanyBadge, Ranking, RankingEntry, 
-  Lead, BlogPost, Subscription, Payment, CompanyClaim, User, UserRole, AnalyticsEvent, NewsletterSubscriber, VendorArticle
+  Lead, BlogPost, Subscription, Payment, CompanyClaim, User, UserRole, AnalyticsEvent, NewsletterSubscriber, VendorArticle,
+  AdCampaign, AdMetric, TrafficEvent, SitePage, PageSection, PricingPlan, PricingFeature, NavItem, FaqItem
 } from '../shared/types';
 import { 
   INITIAL_CATEGORIES, INITIAL_COUNTRIES, INITIAL_BADGES, INITIAL_COMPANIES, 
   INITIAL_REVIEWS, INITIAL_COMPANY_BADGES, INITIAL_RANKINGS, INITIAL_RANKING_ENTRIES, 
   INITIAL_LEADS, INITIAL_BLOG_POSTS, INITIAL_SUBSCRIBERS, INITIAL_PAYMENTS, INITIAL_CLAIMS,
-  INITIAL_NEWSLETTER_SUBSCRIBERS
+  INITIAL_NEWSLETTER_SUBSCRIBERS,
+  INITIAL_AD_CAMPAIGNS, INITIAL_AD_METRICS, INITIAL_TRAFFIC_EVENTS,
+  INITIAL_SITE_PAGES, INITIAL_PAGE_SECTIONS, INITIAL_PRICING_PLANS, INITIAL_PRICING_FEATURES,
+  INITIAL_NAV_ITEMS, INITIAL_FAQ_ITEMS
 } from './mockData';
+import { 
+  RankingConfig, 
+  DEFAULT_RANKING_CONFIG, 
+  calculateCompanyScore 
+} from '../shared/ranking/rankingRules';
 
 interface AppContextType {
+  rankingConfig: RankingConfig;
+  updateRankingConfig: (config: RankingConfig) => void;
   // Current logged in user context for demo purposes
   currentUser: User;
   setCurrentUser: (user: User) => void;
@@ -19,14 +30,18 @@ interface AppContextType {
 
   // Database-like arrays
   companies: Company[];
+  setCompanies: React.Dispatch<React.SetStateAction<Company[]>>;
   categories: Category[];
   countries: string[];
   reviews: Review[];
+  setReviews: React.Dispatch<React.SetStateAction<Review[]>>;
   badges: Badge[];
+  setBadges: React.Dispatch<React.SetStateAction<Badge[]>>;
   companyBadges: CompanyBadge[];
   rankings: Ranking[];
   rankingEntries: RankingEntry[];
   leads: Lead[];
+  setLeads: React.Dispatch<React.SetStateAction<Lead[]>>;
   subscriptions: Subscription[];
   payments: Payment[];
   blogPosts: BlogPost[];
@@ -58,6 +73,7 @@ interface AppContextType {
   rejectClaim: (claimId: string) => void;
 
   saveBlogPost: (post: BlogPost) => void;
+  createBlogPost: (post: Omit<BlogPost, 'id' | 'created_at'>) => void;
   deleteBlogPost: (id: string) => void;
 
   addRanking: (ranking: Ranking, entries: Omit<RankingEntry, 'id'>[]) => void;
@@ -65,8 +81,12 @@ interface AppContextType {
 
   addBadgeToCompany: (companyId: string, badgeId: string) => void;
   removeBadgeFromCompany: (id: string) => void;
+  createBadge: (badge: Omit<Badge, 'id'>) => void;
+  updateBadge: (id: string, updates: Partial<Badge>) => void;
+  deleteBadge: (id: string) => void;
 
   upgradeSubscription: (companyId: string, plan: Subscription['plan_name']) => void;
+  updateCategorySEO: (categoryId: string, metaTitle: string, metaDescription: string, ogImageUrl?: string) => void;
 
   subscribeToNewsletter: (email: string) => { success: boolean; message: string };
   unsubscribeNewsletter: (id: string) => void;
@@ -84,82 +104,217 @@ interface AppContextType {
   getCompanyAverageRating: (companyId: string) => number;
   getCompanyBadgesList: (companyId: string) => Badge[];
   getCompanyRankingScore: (companyId: string) => number;
+
+  // Display Ads & Traffic Events
+  adCampaigns: AdCampaign[];
+  adMetrics: AdMetric[];
+  trafficEvents: TrafficEvent[];
+
+  createAdCampaign: (campaign: Omit<AdCampaign, 'id' | 'status' | 'created_at' | 'updated_at'>) => void;
+  updateAdCampaignStatus: (id: string, status: AdCampaign['status'], rejectionReason?: string) => void;
+  updateAdCampaign: (id: string, updates: Partial<AdCampaign>) => void;
+  recordAdMetric: (campaignId: string, eventType: 'impressions' | 'clicks', sourcePage?: string) => void;
+  recordTrafficEvent: (companyId: string, eventType: TrafficEvent['event_type'], sourcePage?: string, campaignId?: string) => void;
+
+  // Ad Auction API integrations
+  fetchActiveBids: () => Promise<any>;
+  placeAdBid: (bid: {
+    vendor_id: string;
+    company_id: string;
+    company_name: string;
+    campaign_name: string;
+    ad_title: string;
+    image_url: string;
+    destination_url: string;
+    placement: string;
+    bid_amount: number;
+  }) => Promise<any>;
+  overrideAdBid: (params: {
+    bid_id: string;
+    new_credits?: number;
+    new_status?: 'Active' | 'Paused' | 'Ended';
+    new_bid_amount?: number;
+  }) => Promise<any>;
+  serveAdForSlot: (placement: string) => Promise<any>;
+  getWeightedAdForSlot: (placementName?: string, size?: string) => AdCampaign | null;
+  renewAdSubscription: (bidId: string) => Promise<any>;
+
+  // Full Website CMS
+  sitePages: SitePage[];
+  pageSections: PageSection[];
+  pricingPlans: PricingPlan[];
+  pricingFeatures: PricingFeature[];
+  navItems: NavItem[];
+  faqItems: FaqItem[];
+
+  toasts: Toast[];
+  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+  removeToast: (id: string) => void;
+
+  updateSitePageSEO: (id: string, seo: { meta_title: string; meta_description: string; og_title?: string; og_description?: string }) => void;
+  updatePageSection: (id: string, section: Partial<PageSection>) => void;
+  updatePricingPlan: (id: string, plan: Partial<PricingPlan>) => void;
+  updatePricingFeatures: (planId: string, features: { id?: string; feature_text: string; sort_order: number }[]) => void;
+  updateNavItems: (items: NavItem[]) => void;
+  updateFaqItem: (id: string, faq: Partial<FaqItem>) => void;
+  addFaqItem: (faq: Omit<FaqItem, 'id'>) => void;
+}
+
+export interface Toast {
+  id: string;
+  message: string;
+  type: 'success' | 'error' | 'info';
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const safeParseJson = <T,>(key: string, defaultValue: T): T => {
+  try {
+    const saved = localStorage.getItem(key);
+    if (!saved || saved === 'undefined' || saved === 'null') return defaultValue;
+    const parsed = JSON.parse(saved);
+    if (parsed === null || parsed === undefined) return defaultValue;
+
+    // Check array type mismatch
+    if (Array.isArray(defaultValue)) {
+      if (!Array.isArray(parsed)) return defaultValue;
+
+      // If defaultValue has items, check if the parsed items match the type of default items
+      if (defaultValue.length > 0 && parsed.length > 0) {
+        const defaultItem = defaultValue[0];
+        const parsedItem = parsed[0];
+        if (typeof defaultItem !== typeof parsedItem) {
+          console.warn(`Type mismatch for localStorage key "${key}": expected array of ${typeof defaultItem}, got array of ${typeof parsedItem}. Resetting to default.`);
+          return defaultValue;
+        }
+        if (typeof defaultItem === 'object' && defaultItem !== null) {
+          if (typeof parsedItem !== 'object' || parsedItem === null) {
+            console.warn(`Type mismatch for localStorage key "${key}": expected array of objects, got array of non-objects. Resetting to default.`);
+            return defaultValue;
+          }
+          // Verify key fields match
+          const defaultKeys = Object.keys(defaultItem);
+          if (defaultKeys.includes('id') && !('id' in parsedItem)) {
+            console.warn(`Object structure mismatch for localStorage key "${key}": expected 'id' property in items. Resetting to default.`);
+            return defaultValue;
+          }
+        }
+      }
+      return parsed.filter((item: any) => item !== null && item !== undefined) as unknown as T;
+    }
+
+    // Check object type mismatch
+    if (typeof defaultValue === 'object' && defaultValue !== null) {
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return defaultValue;
+      return { ...defaultValue, ...parsed } as T;
+    }
+
+    // Check primitive type mismatch
+    if (typeof defaultValue !== typeof parsed) {
+      console.warn(`Type mismatch for localStorage key "${key}": expected ${typeof defaultValue}, got ${typeof parsed}. Resetting to default.`);
+      return defaultValue;
+    }
+
+    return parsed as T;
+  } catch (e) {
+    console.error(`Error parsing localStorage key "${key}":`, e);
+    return defaultValue;
+  }
+};
+
+const safeSetItem = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e) {
+    console.warn(`Error setting localStorage key "${key}":`, e);
+  }
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Current user configuration
   const [currentUser, setCurrentUser] = useState<User>(() => {
-    const saved = localStorage.getItem('hr_user');
-    return saved ? JSON.parse(saved) : {
+    return safeParseJson<User>('hr_user', {
       id: 'user-admin',
       name: 'Super Admin',
       email: 'growthmarketing@intalent.asia',
       role: 'Super Admin',
       created_at: new Date().toISOString()
-    };
+    });
   });
 
   // Load from localStorage or seed files
   const [companies, setCompanies] = useState<Company[]>(() => {
-    const saved = localStorage.getItem('hr_companies');
-    return saved ? JSON.parse(saved) : INITIAL_COMPANIES;
+    const loaded = safeParseJson<Company[]>('hr_companies', INITIAL_COMPANIES) || [];
+    return loaded
+      .filter(c => c !== null && c !== undefined)
+      .map(c => {
+        let main_services = c.main_services;
+        let other_services = c.other_services;
+        if (!main_services || main_services.length === 0) {
+          main_services = [
+            { name: 'Core Consulting & Solution Delivery', percentage: 70 }
+          ];
+        }
+        if (!other_services || other_services.length === 0) {
+          other_services = [
+            { name: 'Customer Support & Integration Services', percentage: 30 }
+          ];
+        }
+        return { ...c, main_services, other_services };
+      });
   });
 
   const [reviews, setReviews] = useState<Review[]>(() => {
-    const saved = localStorage.getItem('hr_reviews');
-    return saved ? JSON.parse(saved) : INITIAL_REVIEWS;
+    return safeParseJson<Review[]>('hr_reviews', INITIAL_REVIEWS);
   });
 
   const [leads, setLeads] = useState<Lead[]>(() => {
-    const saved = localStorage.getItem('hr_leads');
-    return saved ? JSON.parse(saved) : INITIAL_LEADS;
+    return safeParseJson<Lead[]>('hr_leads', INITIAL_LEADS);
   });
 
   const [claims, setClaims] = useState<CompanyClaim[]>(() => {
-    const saved = localStorage.getItem('hr_claims');
-    return saved ? JSON.parse(saved) : INITIAL_CLAIMS;
+    return safeParseJson<CompanyClaim[]>('hr_claims', INITIAL_CLAIMS);
   });
 
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>(() => {
-    const saved = localStorage.getItem('hr_blog_posts');
-    return saved ? JSON.parse(saved) : INITIAL_BLOG_POSTS;
+    return safeParseJson<BlogPost[]>('hr_blog_posts', INITIAL_BLOG_POSTS);
   });
 
   const [companyBadges, setCompanyBadges] = useState<CompanyBadge[]>(() => {
-    const saved = localStorage.getItem('hr_company_badges');
-    return saved ? JSON.parse(saved) : INITIAL_COMPANY_BADGES;
+    return safeParseJson<CompanyBadge[]>('hr_company_badges', INITIAL_COMPANY_BADGES);
   });
 
   const [rankingEntries, setRankingEntries] = useState<RankingEntry[]>(() => {
-    const saved = localStorage.getItem('hr_ranking_entries');
-    return saved ? JSON.parse(saved) : INITIAL_RANKING_ENTRIES;
+    return safeParseJson<RankingEntry[]>('hr_ranking_entries', INITIAL_RANKING_ENTRIES);
   });
 
   const [rankings, setRankings] = useState<Ranking[]>(() => {
-    const saved = localStorage.getItem('hr_rankings');
-    return saved ? JSON.parse(saved) : INITIAL_RANKINGS;
+    return safeParseJson<Ranking[]>('hr_rankings', INITIAL_RANKINGS);
   });
 
   const [subscriptions, setSubscriptions] = useState<Subscription[]>(() => {
-    const saved = localStorage.getItem('hr_subscriptions');
-    return saved ? JSON.parse(saved) : INITIAL_SUBSCRIBERS;
+    const loaded = safeParseJson<Subscription[]>('hr_subscriptions', INITIAL_SUBSCRIBERS) || [];
+    return loaded
+      .filter(sub => sub !== null && sub !== undefined)
+      .map(sub => {
+        if (sub.company_id === 'co-1' && sub.plan_name === 'Premium') {
+          return { ...sub, company_id: 'co-2' };
+        }
+        return sub;
+      });
   });
 
   const [newsletterSubscribers, setNewsletterSubscribers] = useState<NewsletterSubscriber[]>(() => {
-    const saved = localStorage.getItem('hr_newsletter_subscribers');
-    return saved ? JSON.parse(saved) : INITIAL_NEWSLETTER_SUBSCRIBERS;
+    return safeParseJson<NewsletterSubscriber[]>('hr_newsletter_subscribers', INITIAL_NEWSLETTER_SUBSCRIBERS);
   });
 
   const [payments, setPayments] = useState<Payment[]>(() => {
-    const saved = localStorage.getItem('hr_payments');
-    return saved ? JSON.parse(saved) : INITIAL_PAYMENTS;
+    return safeParseJson<Payment[]>('hr_payments', INITIAL_PAYMENTS);
   });
 
   const [analyticsEvents, setAnalyticsEvents] = useState<AnalyticsEvent[]>(() => {
-    const saved = localStorage.getItem('hr_analytics');
-    if (saved) return JSON.parse(saved);
+    const saved = safeParseJson<AnalyticsEvent[] | null>('hr_analytics', null);
+    if (saved && Array.isArray(saved)) return saved.filter(e => e !== null && e !== undefined);
     // Seed some profile view analytics
     const seed: AnalyticsEvent[] = [];
     INITIAL_COMPANIES.forEach(c => {
@@ -177,13 +332,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [bookmarkedCompanyIds, setBookmarkedCompanyIds] = useState<string[]>(() => {
-    const saved = localStorage.getItem('hr_bookmarked_companies');
-    return saved ? JSON.parse(saved) : [];
+    return safeParseJson<string[]>('hr_bookmarked_companies', []);
   });
 
   const [vendorArticles, setVendorArticles] = useState<VendorArticle[]>(() => {
-    const saved = localStorage.getItem('hr_vendor_articles');
-    if (saved) return JSON.parse(saved);
+    const saved = safeParseJson<VendorArticle[] | null>('hr_vendor_articles', null);
+    if (saved && Array.isArray(saved)) return saved.filter(e => e !== null && e !== undefined);
     return [
       {
         id: 'va-1',
@@ -232,78 +386,193 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
     ];
   });
 
-  // Categories & Countries are static or slow-changing but loaded into state:
-  const [categories] = useState<Category[]>(INITIAL_CATEGORIES);
+  // Categories & Countries are loaded into state (with category persistence to allow SEO updates):
+  const [categories, setCategories] = useState<Category[]>(() => {
+    return safeParseJson<Category[]>('hr_categories', INITIAL_CATEGORIES);
+  });
   const [countries] = useState<string[]>(INITIAL_COUNTRIES);
-  const [badges] = useState<Badge[]>(INITIAL_BADGES);
+  const [badges, setBadges] = useState<Badge[]>(() => {
+    return safeParseJson<Badge[]>('hr_badges', INITIAL_BADGES);
+  });
+
+  const [rankingConfig, setRankingConfig] = useState<RankingConfig>(() => {
+    return safeParseJson<RankingConfig>('hr_ranking_config', DEFAULT_RANKING_CONFIG);
+  });
+
+  useEffect(() => {
+    safeSetItem('hr_categories', JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    safeSetItem('hr_badges', JSON.stringify(badges));
+  }, [badges]);
+
+  useEffect(() => {
+    safeSetItem('hr_ranking_config', JSON.stringify(rankingConfig));
+  }, [rankingConfig]);
+
+  // Ads & Traffic States
+  const [adCampaigns, setAdCampaigns] = useState<AdCampaign[]>(() => {
+    return safeParseJson<AdCampaign[]>('hr_ad_campaigns', INITIAL_AD_CAMPAIGNS);
+  });
+
+  const [adMetrics, setAdMetrics] = useState<AdMetric[]>(() => {
+    return safeParseJson<AdMetric[]>('hr_ad_metrics', INITIAL_AD_METRICS);
+  });
+
+  const [trafficEvents, setTrafficEvents] = useState<TrafficEvent[]>(() => {
+    return safeParseJson<TrafficEvent[]>('hr_traffic_events', INITIAL_TRAFFIC_EVENTS);
+  });
+
+  // CMS States
+  const [sitePages, setSitePages] = useState<SitePage[]>(() => {
+    return safeParseJson<SitePage[]>('hr_site_pages', INITIAL_SITE_PAGES);
+  });
+
+  const [pageSections, setPageSections] = useState<PageSection[]>(() => {
+    return safeParseJson<PageSection[]>('hr_page_sections', INITIAL_PAGE_SECTIONS);
+  });
+
+  const [pricingPlans, setPricingPlans] = useState<PricingPlan[]>(() => {
+    if (typeof window !== 'undefined') {
+      const tag = localStorage.getItem('hr_pricing_v4_tag');
+      if (tag !== 'v4') {
+        localStorage.removeItem('hr_pricing_plans');
+        localStorage.removeItem('hr_pricing_features');
+        localStorage.setItem('hr_pricing_v4_tag', 'v4');
+        return INITIAL_PRICING_PLANS;
+      }
+    }
+    const loaded = safeParseJson<PricingPlan[]>('hr_pricing_plans', INITIAL_PRICING_PLANS);
+    const allowedIds = INITIAL_PRICING_PLANS.map(p => p.id);
+    return loaded.filter(p => allowedIds.includes(p.id));
+  });
+
+  const [pricingFeatures, setPricingFeatures] = useState<PricingFeature[]>(() => {
+    if (typeof window !== 'undefined') {
+      const tag = localStorage.getItem('hr_pricing_v4_tag');
+      if (tag !== 'v4') {
+        return INITIAL_PRICING_FEATURES;
+      }
+    }
+    const loaded = safeParseJson<PricingFeature[]>('hr_pricing_features', INITIAL_PRICING_FEATURES);
+    const allowedPlanIds = INITIAL_PRICING_PLANS.map(p => p.id);
+    return loaded.filter(f => allowedPlanIds.includes(f.plan_id));
+  });
+
+  const [navItems, setNavItems] = useState<NavItem[]>(() => {
+    return safeParseJson<NavItem[]>('hr_nav_items', INITIAL_NAV_ITEMS);
+  });
+
+  const [faqItems, setFaqItems] = useState<FaqItem[]>(() => {
+    return safeParseJson<FaqItem[]>('hr_faq_items', INITIAL_FAQ_ITEMS);
+  });
+
+  const [toasts, setToasts] = useState<Toast[]>([]);
 
   // Synchronizers
   useEffect(() => {
-    localStorage.setItem('hr_user', JSON.stringify(currentUser));
+    safeSetItem('hr_user', JSON.stringify(currentUser));
   }, [currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('hr_companies', JSON.stringify(companies));
+    safeSetItem('hr_companies', JSON.stringify(companies));
   }, [companies]);
 
   useEffect(() => {
-    localStorage.setItem('hr_reviews', JSON.stringify(reviews));
+    safeSetItem('hr_reviews', JSON.stringify(reviews));
   }, [reviews]);
 
   useEffect(() => {
-    localStorage.setItem('hr_leads', JSON.stringify(leads));
+    safeSetItem('hr_leads', JSON.stringify(leads));
   }, [leads]);
 
   useEffect(() => {
-    localStorage.setItem('hr_claims', JSON.stringify(claims));
+    safeSetItem('hr_claims', JSON.stringify(claims));
   }, [claims]);
 
   useEffect(() => {
-    localStorage.setItem('hr_blog_posts', JSON.stringify(blogPosts));
+    safeSetItem('hr_blog_posts', JSON.stringify(blogPosts));
   }, [blogPosts]);
 
   useEffect(() => {
-    localStorage.setItem('hr_company_badges', JSON.stringify(companyBadges));
+    safeSetItem('hr_company_badges', JSON.stringify(companyBadges));
   }, [companyBadges]);
 
   useEffect(() => {
-    localStorage.setItem('hr_ranking_entries', JSON.stringify(rankingEntries));
+    safeSetItem('hr_ranking_entries', JSON.stringify(rankingEntries));
   }, [rankingEntries]);
 
   useEffect(() => {
-    localStorage.setItem('hr_rankings', JSON.stringify(rankings));
+    safeSetItem('hr_rankings', JSON.stringify(rankings));
   }, [rankings]);
 
   useEffect(() => {
-    localStorage.setItem('hr_subscriptions', JSON.stringify(subscriptions));
+    safeSetItem('hr_subscriptions', JSON.stringify(subscriptions));
   }, [subscriptions]);
 
   useEffect(() => {
-    localStorage.setItem('hr_newsletter_subscribers', JSON.stringify(newsletterSubscribers));
+    safeSetItem('hr_newsletter_subscribers', JSON.stringify(newsletterSubscribers));
   }, [newsletterSubscribers]);
 
   useEffect(() => {
-    localStorage.setItem('hr_payments', JSON.stringify(payments));
+    safeSetItem('hr_payments', JSON.stringify(payments));
   }, [payments]);
 
   useEffect(() => {
-    localStorage.setItem('hr_analytics', JSON.stringify(analyticsEvents));
+    safeSetItem('hr_analytics', JSON.stringify(analyticsEvents));
   }, [analyticsEvents]);
 
   useEffect(() => {
-    localStorage.setItem('hr_bookmarked_companies', JSON.stringify(bookmarkedCompanyIds));
+    safeSetItem('hr_bookmarked_companies', JSON.stringify(bookmarkedCompanyIds));
   }, [bookmarkedCompanyIds]);
 
   useEffect(() => {
-    localStorage.setItem('hr_vendor_articles', JSON.stringify(vendorArticles));
+    safeSetItem('hr_vendor_articles', JSON.stringify(vendorArticles));
   }, [vendorArticles]);
+
+  useEffect(() => {
+    safeSetItem('hr_ad_campaigns', JSON.stringify(adCampaigns));
+  }, [adCampaigns]);
+
+  useEffect(() => {
+    safeSetItem('hr_ad_metrics', JSON.stringify(adMetrics));
+  }, [adMetrics]);
+
+  useEffect(() => {
+    safeSetItem('hr_traffic_events', JSON.stringify(trafficEvents));
+  }, [trafficEvents]);
+
+  useEffect(() => {
+    safeSetItem('hr_site_pages', JSON.stringify(sitePages));
+  }, [sitePages]);
+
+  useEffect(() => {
+    safeSetItem('hr_page_sections', JSON.stringify(pageSections));
+  }, [pageSections]);
+
+  useEffect(() => {
+    safeSetItem('hr_pricing_plans', JSON.stringify(pricingPlans));
+  }, [pricingPlans]);
+
+  useEffect(() => {
+    safeSetItem('hr_pricing_features', JSON.stringify(pricingFeatures));
+  }, [pricingFeatures]);
+
+  useEffect(() => {
+    safeSetItem('hr_nav_items', JSON.stringify(navItems));
+  }, [navItems]);
+
+  useEffect(() => {
+    safeSetItem('hr_faq_items', JSON.stringify(faqItems));
+  }, [faqItems]);
 
   // Available roles for switcher
   const availableRoles: { label: string; role: UserRole; email: string }[] = [
     { label: 'Public Visitor', role: 'Visitor', email: 'visitor@company.com' },
     { label: 'Reviewer Account', role: 'Reviewer', email: 'dinesh@techpartners.example.com' },
-    { label: 'Company Vendor (Free)', role: 'Company User', email: 'anjali@payrollio.example.com' },
-    { label: 'Company Vendor (Premium)', role: 'Company User', email: 'growthmarketing@intalent.asia' },
+    { label: 'Company Vendor (Free)', role: 'Company User', email: 'growthmarketing@intalent.asia' },
+    { label: 'Company Vendor (Premium)', role: 'Company User', email: 'anjali@payrollio.example.com' },
     { label: 'Super Administrator', role: 'Super Admin', email: 'admin@hrindex.global' }
   ];
 
@@ -333,15 +602,15 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
         created_at: new Date().toISOString()
       });
     } else if (role === 'Company User') {
-      // Free vendor: PayRollio owner
-      // Premium vendor: TalentLanka owner
-      const isPremium = currentUser.email === 'growthmarketing@intalent.asia' || currentUser.email === 'admin@hrindex.global';
+      // Free vendor: TalentLanka owner (growthmarketing@intalent.asia)
+      // Premium vendor: PayRollio owner (anjali@payrollio.example.com)
+      const isPremium = currentUser.email === 'anjali@payrollio.example.com';
       setCurrentUser({
-        id: isPremium ? 'user-vendor-1' : 'user-vendor-2',
-        name: isPremium ? 'TalentLanka Solutions Co.' : 'PayRollio Co.',
-        email: isPremium ? 'growthmarketing@intalent.asia' : 'anjali@payrollio.example.com',
+        id: isPremium ? 'user-vendor-2' : 'user-vendor-1',
+        name: isPremium ? 'PayRollio Co.' : 'TalentLanka Solutions Co.',
+        email: isPremium ? 'anjali@payrollio.example.com' : 'growthmarketing@intalent.asia',
         role: 'Company User',
-        companyId: isPremium ? 'co-1' : 'co-2',
+        companyId: isPremium ? 'co-2' : 'co-1',
         created_at: new Date().toISOString()
       });
     }
@@ -366,71 +635,14 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
       .filter((b): b is Badge => !!b);
   };
 
-  // Dynamic Score Algorithm (1-100)
+  // Dynamic Score Algorithm (1-100) using the customizable rankingConfig
   const getCompanyRankingScore = (companyId: string) => {
     const company = companies.find(c => c.id === companyId);
     if (!company) return 0;
 
-    let score = 0;
-
-    // 1. Verified business details: 15 points
-    if (company.is_verified) score += 15;
-
-    // 2. Review quality and count: 25 points
-    const approvedReviews = reviews.filter(r => r.company_id === companyId && r.status === 'Approved');
-    const avgRating = getCompanyAverageRating(companyId);
-    if (approvedReviews.length > 0) {
-      // Core rating: rating out of 5 mapped to 15 points
-      score += Math.round((avgRating / 5) * 15);
-      // Volume: 2 points per approved review up to a max of 10 points
-      score += Math.min(approvedReviews.length * 2, 10);
-    }
-
-    // 3. Profile completeness: 15 points
-    if (company.description && company.description.length > 20) score += 4;
-    if (company.about && company.about.length > 100) score += 4;
-    if (company.website) score += 3;
-    if (company.city && company.country) score += 2;
-    if (company.founded_year && company.company_size) score += 2;
-
-    // 4. Category relevance: 10 points
-    if (company.main_category_id) score += 10;
-
-    // 5. Website quality / domain claims: 10 points
-    // Claimed or HTTPS website
-    if (company.website && company.website.startsWith('https://')) {
-      score += 10;
-    } else if (company.website) {
-      score += 5;
-    }
-
-    // 6. Case studies / portfolio proof: 10 points
-    // Let's assume if they have a long description and a claimed profile, or are featured
-    if (company.is_featured || company.owner_user_id) {
-      score += 10;
-    } else if (company.about && company.about.length > 200) {
-      score += 6;
-    }
-
-    // 7. User engagement / subscription plan tier: 10 points
-    const sub = subscriptions.find(s => s.company_id === companyId && s.status === 'Active');
-    if (sub) {
-      if (sub.plan_name === 'Premium') score += 10;
-      else if (sub.plan_name === 'Starter') score += 7;
-      else score += 3;
-    } else {
-      score += 3;
-    }
-
-    // 8. Freshness / recent activity: 5 points
-    // If updated in 2026, award 5 points.
-    if (company.updated_at && company.updated_at.includes('2026')) {
-      score += 5;
-    } else {
-      score += 2;
-    }
-
-    return Math.min(score, 100);
+    const badgesCount = companyBadges.filter(cb => cb.company_id === companyId && cb.status === 'Active').length;
+    const { score } = calculateCompanyScore(company, reviews, rankingConfig, badgesCount);
+    return score;
   };
 
   // Actions
@@ -757,6 +969,15 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
     });
   };
 
+  const createBlogPost = (post: Omit<BlogPost, 'id' | 'published_at'>) => {
+    const newPost: BlogPost = {
+      ...post,
+      id: `post-${Date.now()}`,
+      published_at: new Date().toISOString()
+    };
+    setBlogPosts(prev => [...prev, newPost]);
+  };
+
   const deleteBlogPost = (id: string) => {
     setBlogPosts(prev => prev.filter(p => p.id !== id));
   };
@@ -805,8 +1026,40 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
     setCompanyBadges(prev => prev.filter(cb => cb.id !== id));
   };
 
+  const createBadge = (badge: Omit<Badge, 'id'>) => {
+    const newBadge: Badge = {
+      ...badge,
+      id: `badge-${badge.slug || Date.now()}`
+    };
+    setBadges(prev => [...prev, newBadge]);
+    showToast('Trust badge created successfully!', 'success');
+  };
+
+  const updateBadge = (id: string, updates: Partial<Badge>) => {
+    setBadges(prev => prev.map(b => {
+      if (b.id === id) {
+        return {
+          ...b,
+          ...updates,
+          design_style: {
+            ...b.design_style,
+            ...updates.design_style
+          } as any
+        };
+      }
+      return b;
+    }));
+    showToast('Trust badge updated successfully!', 'success');
+  };
+
+  const deleteBadge = (id: string) => {
+    setBadges(prev => prev.filter(b => b.id !== id));
+    setCompanyBadges(prev => prev.filter(cb => cb.badge_id !== id));
+    showToast('Trust badge removed successfully!', 'success');
+  };
+
   const upgradeSubscription = (companyId: string, plan: Subscription['plan_name']) => {
-    const subPrice = plan === 'Starter' ? 10 : plan === 'Premium' ? 20 : plan === 'Future Featured' ? 49 : 0;
+    const subPrice = plan === 'Starter' ? 5 : plan === 'Premium' ? 15 : plan === 'Future Featured' ? 49 : 0;
     
     // Deactivate previous subscriptions for this company
     setSubscriptions(prev => {
@@ -840,6 +1093,26 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
     if (plan === 'Premium') {
       addBadgeToCompany(companyId, 'badge-premium-partner');
     }
+  };
+
+  const updateRankingConfig = (config: RankingConfig) => {
+    setRankingConfig(config);
+    showToast('Organic ranking prioritization weights saved successfully!', 'success');
+  };
+
+  const updateCategorySEO = (categoryId: string, metaTitle: string, metaDescription: string, ogImageUrl?: string) => {
+    setCategories(prev => prev.map(cat => {
+      if (cat.id === categoryId) {
+        return {
+          ...cat,
+          meta_title: metaTitle,
+          meta_description: metaDescription,
+          og_image_url: ogImageUrl
+        };
+      }
+      return cat;
+    }));
+    showToast('Category SEO metadata updated successfully!', 'success');
   };
 
   const subscribeToNewsletter = (email: string) => {
@@ -911,21 +1184,357 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
     }));
   };
 
+  // Ads & Traffic Actions
+  const createAdCampaign = (camp: Omit<AdCampaign, 'id' | 'status' | 'created_at' | 'updated_at'>) => {
+    const newCamp: AdCampaign = {
+      ...camp,
+      id: `campaign-${Date.now()}`,
+      status: 'Under Review',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    setAdCampaigns(prev => [...prev, newCamp]);
+  };
+
+  const updateAdCampaignStatus = (id: string, status: AdCampaign['status'], rejectionReason?: string) => {
+    setAdCampaigns(prev => prev.map(c => {
+      if (c.id === id) {
+        return {
+          ...c,
+          status,
+          rejection_reason: rejectionReason || c.rejection_reason,
+          updated_at: new Date().toISOString()
+        };
+      }
+      return c;
+    }));
+  };
+
+  const updateAdCampaign = (id: string, updates: Partial<AdCampaign>) => {
+    setAdCampaigns(prev => prev.map(c => {
+      if (c.id === id) {
+        return {
+          ...c,
+          ...updates,
+          updated_at: new Date().toISOString()
+        };
+      }
+      return c;
+    }));
+  };
+
+  const recordAdMetric = (campaignId: string, eventType: 'impressions' | 'clicks', sourcePage = '/') => {
+    const today = new Date().toISOString().split('T')[0];
+    setAdMetrics(prev => {
+      const index = prev.findIndex(m => m.campaign_id === campaignId && m.date === today && m.source_page === sourcePage);
+      if (index !== -1) {
+        return prev.map((m, idx) => {
+          if (idx === index) {
+            const updatedImpressions = eventType === 'impressions' ? m.impressions + 1 : m.impressions;
+            const updatedClicks = eventType === 'clicks' ? m.clicks + 1 : m.clicks;
+            const updatedCtr = updatedImpressions > 0 ? parseFloat(((updatedClicks / updatedImpressions) * 100).toFixed(2)) : 0;
+            return {
+              ...m,
+              impressions: updatedImpressions,
+              clicks: updatedClicks,
+              ctr: updatedCtr
+            };
+          }
+          return m;
+        });
+      } else {
+        const newMetric: AdMetric = {
+          id: `metric-${Date.now()}`,
+          campaign_id: campaignId,
+          impressions: eventType === 'impressions' ? 1 : 0,
+          clicks: eventType === 'clicks' ? 1 : 0,
+          ctr: eventType === 'clicks' ? 100 : 0,
+          source_page: sourcePage,
+          date: today,
+          created_at: new Date().toISOString()
+        };
+        return [...prev, newMetric];
+      }
+    });
+  };
+
+  const recordTrafficEvent = (companyId: string, eventType: TrafficEvent['event_type'], sourcePage = '/', campaignId?: string) => {
+    const company = companies.find(c => c.id === companyId);
+    const newEvent: TrafficEvent = {
+      id: `te-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      company_id: companyId,
+      event_type: eventType,
+      source_page: sourcePage,
+      source_category: company?.main_category_id,
+      source_country: company?.country,
+      user_country: 'United States',
+      campaign_id: campaignId,
+      created_at: new Date().toISOString()
+    };
+    setTrafficEvents(prev => [...prev, newEvent]);
+
+    // Also keep legacy analytics in sync
+    setAnalyticsEvents(prev => [...prev, {
+      id: `ae-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      company_id: companyId,
+      event_type: eventType === 'Profile View' ? 'Profile View' : eventType === 'Website Click' ? 'Website Click' : 'Lead Submission',
+      source: sourcePage,
+      created_at: new Date().toISOString()
+    }]);
+  };
+
+  // CMS Actions
+  const updateSitePageSEO = (id: string, seo: { meta_title: string; meta_description: string; og_title?: string; og_description?: string }) => {
+    setSitePages(prev => prev.map(p => p.id === id ? { ...p, ...seo } : p));
+  };
+
+  const updatePageSection = (id: string, section: Partial<PageSection>) => {
+    setPageSections(prev => prev.map(s => s.id === id ? { ...s, ...section } : s));
+  };
+
+  const updatePricingPlan = (id: string, plan: Partial<PricingPlan>) => {
+    setPricingPlans(prev => prev.map(p => p.id === id ? { ...p, ...plan } : p));
+  };
+
+  const updatePricingFeatures = (planId: string, features: { id?: string; feature_text: string; sort_order: number }[]) => {
+    setPricingFeatures(prev => {
+      const filtered = prev.filter(f => f.plan_id !== planId);
+      const newFeatures = features.map((f, i) => ({
+        id: f.id || `pf-${planId}-${Date.now()}-${i}`,
+        plan_id: planId,
+        feature_text: f.feature_text,
+        sort_order: f.sort_order
+      }));
+      return [...filtered, ...newFeatures];
+    });
+  };
+
+  const updateNavItems = (items: NavItem[]) => {
+    setNavItems(items);
+  };
+
+  const updateFaqItem = (id: string, faq: Partial<FaqItem>) => {
+    setFaqItems(prev => prev.map(f => f.id === id ? { ...f, ...faq } : f));
+  };
+
+  const addFaqItem = (faq: Omit<FaqItem, 'id'>) => {
+    const newItem: FaqItem = {
+      ...faq,
+      id: `faq-${Date.now()}`
+    };
+    setFaqItems(prev => [...prev, newItem]);
+  };
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const newToast: Toast = { id, message, type };
+    setToasts(prev => [...prev, newToast]);
+    // Auto-remove after 4 seconds
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4000);
+  };
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  };
+
+  const fetchActiveBids = async () => {
+    try {
+      const res = await fetch('/api/ads/admin');
+      if (!res.ok) throw new Error('Failed to fetch active bids');
+      return await res.json();
+    } catch (err: any) {
+      console.error(err);
+      return { bids: [] };
+    }
+  };
+
+  const placeAdBid = async (bid: any) => {
+    try {
+      const res = await fetch('/api/ads/bid', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bid),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to place ad bid');
+      }
+      const data = await res.json();
+      
+      const newBid = data.bid;
+      if (newBid) {
+        const newCamp: AdCampaign = {
+          id: newBid.id,
+          vendor_id: newBid.vendor_id || 'anonymous',
+          company_id: newBid.company_id || 'co-custom',
+          campaign_name: newBid.campaign_name || 'General Display Campaign',
+          ad_title: newBid.ad_title,
+          image_url: newBid.image_url,
+          destination_url: newBid.destination_url,
+          placement: newBid.placement,
+          target_category: 'all',
+          target_country: 'Global',
+          start_date: new Date().toISOString().split('T')[0],
+          end_date: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split('T')[0],
+          budget: `$${newBid.bid_amount}`,
+          budget_limit: newBid.bid_amount,
+          status: 'Active',
+          created_at: newBid.created_at || new Date().toISOString(),
+          updated_at: newBid.updated_at || new Date().toISOString()
+        };
+        setAdCampaigns(prev => [...prev, newCamp]);
+      }
+
+      showToast('Banner ad successfully initialized and activated!', 'success');
+      return data;
+    } catch (err: any) {
+      showToast(err.message || 'Failed to place bid', 'error');
+      throw err;
+    }
+  };
+
+  const overrideAdBid = async (params: any) => {
+    try {
+      const res = await fetch('/api/ads/admin/override', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to override ad bid');
+      }
+      showToast('Ad credits and status overridden by admin!', 'success');
+      return await res.json();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to override', 'error');
+      throw err;
+    }
+  };
+
+  const getWeightedAdForSlot = (placementName: string = '', size?: string): AdCampaign | null => {
+    const activeCamps = adCampaigns.filter(c => c.status === 'Active');
+    if (activeCamps.length === 0) return null;
+
+    // Resolve matching candidates based on exact placement name, targetPlacement mapping, or size fallback
+    let targetPlacements: string[] = [];
+
+    if (placementName) {
+      if (placementName.includes('Sidebar')) {
+        targetPlacements = ['Category Page Sidebar', 'Ranking Page Sidebar'];
+      } else if (placementName.includes('Featured')) {
+        targetPlacements = ['Home Page Featured'];
+      } else if (placementName.includes('Banner') || placementName.includes('Leaderboard') || placementName.includes('Middle')) {
+        targetPlacements = ['Company Page Banner', 'Insights Middle', 'Footer Banner'];
+      } else {
+        targetPlacements = [placementName];
+      }
+    }
+
+    // Filter campaigns matching any of the resolved placements
+    let matching = activeCamps.filter(c => targetPlacements.includes(c.placement));
+
+    // Fallback if matching is empty, filter by size
+    if (matching.length === 0 && size) {
+      if (size === 'sidebar') {
+        matching = activeCamps.filter(c => 
+          c.placement === 'Category Page Sidebar' || 
+          c.placement === 'Ranking Page Sidebar'
+        );
+      } else if (size === 'leaderboard') {
+        matching = activeCamps.filter(c => 
+          c.placement === 'Company Page Banner' || 
+          c.placement === 'Insights Middle' || 
+          c.placement === 'Footer Banner'
+        );
+      } else {
+        matching = activeCamps.filter(c => c.placement === 'Home Page Featured');
+      }
+    }
+
+    // If still empty, use all active ones as candidates
+    if (matching.length === 0) {
+      matching = activeCamps;
+    }
+
+    if (matching.length === 0) return null;
+
+    // Implement Roulette Wheel Selection (fair weighted rotation)
+    // For active $5/month banner ads, each has an equal slice of views unless specified otherwise
+    // We use budget_limit or priority_weight or a flat weight of 5 as the weight.
+    const totalWeight = matching.reduce((sum, c) => {
+      const weight = c.budget_limit && c.budget_limit > 0 ? c.budget_limit : 5;
+      return sum + weight;
+    }, 0);
+
+    if (totalWeight <= 0) return matching[0];
+
+    const randomVal = Math.random() * totalWeight;
+    let runningSum = 0;
+    for (const camp of matching) {
+      const weight = camp.budget_limit && camp.budget_limit > 0 ? camp.budget_limit : 5;
+      runningSum += weight;
+      if (randomVal <= runningSum) {
+        return camp;
+      }
+    }
+
+    return matching[0];
+  };
+
+  const serveAdForSlot = async (placement: string) => {
+    try {
+      const res = await fetch(`/api/ads/serve?placement=${encodeURIComponent(placement)}`);
+      if (!res.ok) throw new Error('Failed to serve ad');
+      return await res.json();
+    } catch (err: any) {
+      console.error('Server ad fetch failed, falling back to local weighted selection:', err);
+      const fallbackAd = getWeightedAdForSlot(placement);
+      return { ad: fallbackAd };
+    }
+  };
+
+  const renewAdSubscription = async (bidId: string) => {
+    try {
+      const res = await fetch('/api/ads/renew', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bid_id: bidId }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to renew ad');
+      }
+      showToast('Banner ad subscription renewed for 30 days!', 'success');
+      return await res.json();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to renew subscription', 'error');
+      throw err;
+    }
+  };
+
   return (
     <AppContext.Provider value={{
+      rankingConfig,
+      updateRankingConfig,
       currentUser,
       setCurrentUser,
       availableRoles,
       switchUserRole,
       companies,
+      setCompanies,
       categories,
       countries,
       reviews,
+      setReviews,
       badges,
       companyBadges,
       rankings,
       rankingEntries,
       leads,
+      setLeads,
       subscriptions,
       payments,
       blogPosts,
@@ -933,6 +1542,9 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
       analyticsEvents,
       newsletterSubscribers,
       vendorArticles,
+      toasts,
+      showToast,
+      removeToast,
       addCompany,
       approveCompany,
       rejectCompany,
@@ -951,12 +1563,18 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
       approveClaim,
       rejectClaim,
       saveBlogPost,
+      createBlogPost,
       deleteBlogPost,
       addRanking,
       updateRankingEntries,
       addBadgeToCompany,
       removeBadgeFromCompany,
+      setBadges,
+      createBadge,
+      updateBadge,
+      deleteBadge,
       upgradeSubscription,
+      updateCategorySEO,
       subscribeToNewsletter,
       unsubscribeNewsletter,
       createVendorArticle,
@@ -966,7 +1584,34 @@ Always seek local regulatory counsel or partner with a certified Employer of Rec
       getCompanyReviews,
       getCompanyAverageRating,
       getCompanyBadgesList,
-      getCompanyRankingScore
+      getCompanyRankingScore,
+      adCampaigns,
+      adMetrics,
+      trafficEvents,
+      createAdCampaign,
+      updateAdCampaignStatus,
+      updateAdCampaign,
+      recordAdMetric,
+      recordTrafficEvent,
+      sitePages,
+      pageSections,
+      pricingPlans,
+      pricingFeatures,
+      navItems,
+      faqItems,
+      updateSitePageSEO,
+      updatePageSection,
+      updatePricingPlan,
+      updatePricingFeatures,
+      updateNavItems,
+      updateFaqItem,
+      addFaqItem,
+      fetchActiveBids,
+      placeAdBid,
+      overrideAdBid,
+      serveAdForSlot,
+      getWeightedAdForSlot,
+      renewAdSubscription
     }}>
       {children}
     </AppContext.Provider>

@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { logger } from '../utils/logger';
 
 let aiInstance: GoogleGenAI | null = null;
 
@@ -25,8 +26,8 @@ export async function generateCompanySummary(companyName: string, description: s
     });
     
     return response.text?.trim() || '';
-  } catch (error) {
-    console.error('Error generating summary from Gemini:', error);
+  } catch (error: any) {
+    logger.error('Error generating summary from Gemini:', { error: error.message || error });
     return 'Summary unavailable.';
   }
 }

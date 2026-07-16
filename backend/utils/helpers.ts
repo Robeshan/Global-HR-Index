@@ -1,6 +1,8 @@
+import { logger } from './logger';
+
 export const logMessage = (level: 'INFO' | 'WARN' | 'ERROR', message: string, meta?: any) => {
-  const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] [${level}] ${message}`, meta ? JSON.stringify(meta) : '');
+  const lowercaseLevel = level.toLowerCase() as 'info' | 'warn' | 'error';
+  logger[lowercaseLevel](message, meta);
 };
 
 export const sanitizeString = (input: string): string => {

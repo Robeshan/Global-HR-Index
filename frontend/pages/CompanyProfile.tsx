@@ -7,7 +7,7 @@ import { AdSlot } from '../components/AdSlot';
 import { 
   CheckCircle, Globe, Mail, Phone, Calendar, Users, 
   MapPin, HelpCircle, Star, ArrowRight, ShieldCheck, 
-  Sparkles, ListCollapse, MessageSquarePlus, DollarSign, Award, Send, X, Bookmark
+  ListCollapse, MessageSquarePlus, DollarSign, Award, Send, X, Bookmark
 } from 'lucide-react';
 
 interface CompanyProfileProps {
@@ -21,7 +21,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
   const { 
     companies, categories, reviews, submitLead, submitReview, submitClaim,
     getCompanyAverageRating, getCompanyReviews, getCompanyBadgesList, getCompanyRankingScore, currentUser,
-    bookmarkedCompanyIds, toggleBookmarkCompany, updateReviewVerificationStatus
+    bookmarkedCompanyIds, toggleBookmarkCompany, updateReviewVerificationStatus, showToast
   } = useApp();
 
   // Find active company
@@ -68,6 +68,17 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
     return reviews.filter(r => r.company_id === company.id && (r.status === 'Approved' || r.verification_status === 'Verified Customer' || r.verification_status === 'Disputed' || r.verification_status === 'Published'));
   }, [reviews, company]);
 
+  const selectedCompanies = useMemo(() => {
+    return compareList
+      .map(item => {
+        if (typeof item === 'string') {
+          return companies.find(c => c.id === item);
+        }
+        return item;
+      })
+      .filter((c): c is NonNullable<typeof c> => !!c);
+  }, [compareList, companies]);
+
   if (!company) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-16 text-center space-y-4">
@@ -88,30 +99,48 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
     .slice(0, 3);
 
   const handleCompareToggle = (id: string) => {
-    setCompareList(prev => {
-      if (prev.includes(id)) {
-        return prev.filter(item => item !== id);
+    const co = companies.find(c => c.id === id);
+    if (!co) return;
+
+    setCompareList((prev: any[]) => {
+      const exists = prev.find(item => {
+        if (typeof item === 'string') return item === id;
+        return item?.id === id;
+      });
+
+      if (exists) {
+        return prev.filter(item => {
+          const itemId = typeof item === 'string' ? item : item?.id;
+          return itemId !== id;
+        });
       } else {
+        // Enforce same-category constraint
+        if (prev.length > 0) {
+          const firstItem = prev[0];
+          const firstItemCategory = typeof firstItem === 'string'
+            ? companies.find(c => c.id === firstItem)?.main_category_id
+            : firstItem?.main_category_id;
+
+          if (firstItemCategory && firstItemCategory !== co.main_category_id) {
+            showToast('Comparison is only allowed between companies within the same category.', 'error');
+            return prev;
+          }
+        }
+
         if (prev.length >= 3) {
-          alert('You can compare a maximum of 3 HR vendors at once.');
+          showToast('You can compare a maximum of 3 companies simultaneously.', 'error');
           return prev;
         }
-        return [...prev, id];
+        return [...prev, co];
       }
     });
   };
-
-  const selectedCompanies = useMemo(() => {
-    return compareList
-      .map(id => companies.find(c => c.id === id))
-      .filter((c): c is NonNullable<typeof c> => !!c);
-  }, [compareList, companies]);
 
   // Handlers
   const handleLeadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!leadName || !leadEmail || !leadCompany || !leadRequirement) {
-      alert('Please fill out all mandatory fields.');
+      showToast('Please fill out all mandatory fields.', 'error');
       return;
     }
     submitLead({
@@ -142,7 +171,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
     setReviewEmailError('');
 
     if (!reviewName || !reviewEmail || !reviewTitle || !reviewComment || !reviewPros || !reviewCons) {
-      alert('Please complete all fields for the trust review validation.');
+      showToast('Please complete all fields for the trust review validation.', 'error');
       return;
     }
 
@@ -262,12 +291,12 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
           <button 
             onClick={() => handleCompareToggle(company.id)}
             className={`flex-1 md:flex-none text-center px-4 py-2.5 rounded-xl text-xs font-bold uppercase border tracking-wider transition-all cursor-pointer ${
-              compareList.includes(company.id)
+              compareList.some(item => (typeof item === 'string' ? item === company.id : item?.id === company.id))
                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/10' 
                 : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
             }`}
           >
-            {compareList.includes(company.id) ? '✓ Added to Compare' : '＋ Add to Compare'}
+            {compareList.some(item => (typeof item === 'string' ? item === company.id : item?.id === company.id)) ? '✓ Added to Compare' : '＋ Add to Compare'}
           </button>
 
           <button 
@@ -366,7 +395,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
               <div className="space-y-1">
                 <span className="font-bold uppercase tracking-wider text-[10px] text-gray-500">Target Customers</span>
                 <div className="flex flex-wrap gap-1">
-                  {company.target_customers.map(t => (
+                  {(company.target_customers || []).map(t => (
                     <span key={t} className="bg-[#DDEBFF] text-[#1D4ED8] px-2 py-0.5 rounded text-[10px]">{t}</span>
                   ))}
                 </div>
@@ -374,7 +403,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
               <div className="space-y-1">
                 <span className="font-bold uppercase tracking-wider text-[10px] text-gray-500">Operation Languages</span>
                 <div className="flex flex-wrap gap-1">
-                  {company.languages.map(t => (
+                  {(company.languages || []).map(t => (
                     <span key={t} className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[10px]">{t}</span>
                   ))}
                 </div>
@@ -382,7 +411,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
               <div className="space-y-1">
                 <span className="font-bold uppercase tracking-wider text-[10px] text-gray-500">Regions Serviced</span>
                 <div className="flex flex-wrap gap-1">
-                  {company.regions_served.map(t => (
+                  {(company.regions_served || []).map(t => (
                     <span key={t} className="bg-[#EBF7E7] text-[#446633] px-2 py-0.5 rounded text-[10px]">{t}</span>
                   ))}
                 </div>
@@ -393,24 +422,98 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
           {/* AdSense Placement After Intro */}
           <AdSlot id={`ad-company-after-intro-${company.slug}`} placementName="Profile Mid-Post Ad" size="leaderboard" />
 
-          {/* Services offered */}
-          {company.subcategories && company.subcategories.length > 0 && (
-            <div className="bg-white border border-[#E8E5DC] rounded-[20px] p-6 shadow-sm space-y-3">
-              <h2 className="text-lg font-bold text-[#111111] border-b border-[#F1EFE9] pb-2.5 uppercase tracking-wider text-xs">
-                Capabilities Checklist
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-700">
-                {company.subcategories.map(catId => {
-                  const subCat = categories.find(c => c.id === catId);
-                  return (
-                    <div key={catId} className="flex items-center gap-2">
-                      <div className="w-1.5 h-1.5 rounded-full bg-[#8BAE7C]" />
-                      <span>{subCat?.name || catId} Specialist</span>
-                    </div>
-                  );
-                })}
+          {/* Services offered & Allocations */}
+          {((company.main_services && company.main_services.length > 0) || (company.other_services && company.other_services.length > 0)) ? (
+            <div className="bg-white border border-[#E8E5DC] rounded-[20px] p-6 shadow-sm space-y-6">
+              <div>
+                <h2 className="text-sm font-extrabold text-[#111111] uppercase tracking-wider flex items-center gap-2">
+                  <span>Service Capabilities & Allocation</span>
+                </h2>
+                <p className="text-[11px] text-gray-500 mt-0.5">Verified distribution of focus across operational services.</p>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs text-gray-700">
+                {/* Main Services */}
+                {company.main_services && company.main_services.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="font-bold text-[11px] uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg inline-block">
+                      Main Services
+                    </h3>
+                    <div className="space-y-3">
+                      {company.main_services.map((srv, idx) => (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex justify-between font-semibold text-slate-800 text-xs">
+                            <span>{srv.name}</span>
+                            <span className="font-mono">{srv.percentage}%</span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div className="bg-indigo-600 h-full rounded-full transition-all duration-500" style={{ width: `${srv.percentage}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Other Services */}
+                {company.other_services && company.other_services.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="font-bold text-[11px] uppercase tracking-wider text-sky-700 bg-sky-50 px-2.5 py-1 rounded-lg inline-block">
+                      Other Services
+                    </h3>
+                    <div className="space-y-3">
+                      {company.other_services.map((srv, idx) => (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex justify-between font-semibold text-slate-800 text-xs">
+                            <span>{srv.name}</span>
+                            <span className="font-mono">{srv.percentage}%</span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div className="bg-sky-400 h-full rounded-full transition-all duration-500" style={{ width: `${srv.percentage}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Legacy Subcategories fallback if present */}
+              {company.subcategories && company.subcategories.length > 0 && (
+                <div className="border-t border-slate-100 pt-4">
+                  <div className="font-bold text-[10px] text-slate-400 uppercase tracking-wider mb-2">Search specialties mapping:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {company.subcategories.map(catId => {
+                      const subCat = categories.find(c => c.id === catId);
+                      return (
+                        <span key={catId} className="bg-slate-50 text-slate-600 border border-slate-200 px-2.5 py-0.5 rounded-full text-[10px] font-medium">
+                          {subCat?.name || catId}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
+          ) : (
+            company.subcategories && company.subcategories.length > 0 && (
+              <div className="bg-white border border-[#E8E5DC] rounded-[20px] p-6 shadow-sm space-y-3">
+                <h2 className="text-lg font-bold text-[#111111] border-b border-[#F1EFE9] pb-2.5 uppercase tracking-wider text-xs">
+                  Capabilities Checklist
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-gray-700">
+                  {company.subcategories.map(catId => {
+                    const subCat = categories.find(c => c.id === catId);
+                    return (
+                      <div key={catId} className="flex items-center gap-2">
+                        <div className="w-1.5 h-1.5 rounded-full bg-[#8BAE7C]" />
+                        <span>{subCat?.name || catId} Specialist</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
           )}
 
           {/* Suggested Alternatives */}
@@ -419,7 +522,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
               <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-indigo-500" />
+                    <Award className="w-4 h-4 text-indigo-500" />
                     <span>Suggested Alternatives</span>
                   </h2>
                   <p className="text-[11px] text-slate-400 mt-1">Similar providers in the {matchedCategory?.name || 'same'} category directory.</p>
@@ -431,7 +534,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {alternatives.map(alt => {
-                  const isAltComparing = compareList.includes(alt.id);
+                  const isAltComparing = compareList.some(item => (typeof item === 'string' ? item === alt.id : item?.id === alt.id));
                   const altRating = getCompanyAverageRating(alt.id);
                   return (
                     <div 
@@ -726,14 +829,14 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
                 </div>
                 <div>
                   <h4 className="font-bold text-emerald-900 text-sm">Review Submitted (Phase 1/3 Complete)</h4>
-                  <p className="text-emerald-800 mt-1">To ensure absolute ranking trust, the platform has generated a verification token and simulated sending a confirmation link to your business email <strong>{submittedReviewEmail}</strong>.</p>
+                  <p className="text-emerald-800 mt-1">To ensure absolute ranking trust, the platform has generated a verification token and dispatched a confirmation link to your business email <strong>{submittedReviewEmail}</strong>.</p>
                 </div>
               </div>
 
               {!simulatedVerified ? (
                 <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-3">
-                  <div className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">💡 DEMO SIMULATOR SANDBOX</div>
-                  <p className="text-gray-600">In production, the reviewer checks their corporate inbox. For this preview, click the button below to instantly verify the email:</p>
+                  <div className="font-bold text-gray-900 uppercase tracking-wider text-[10px]">💡 ENTERPRISE SANDBOX UTILITY</div>
+                  <p className="text-gray-600">In the live production environment, the reviewer confirms via their secure corporate inbox. For this sandbox demonstration, authorize verification instantly:</p>
                   
                   <button
                     type="button"
@@ -744,12 +847,12 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
                         updateReviewVerificationStatus(newlyCreated.id, 'Waiting for Vendor');
                         setSimulatedVerified(true);
                       } else {
-                        alert('Could not find newly created review. Please try again.');
+                        showToast('Could not find newly created review. Please try again.', 'error');
                       }
                     }}
                     className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg text-[10px] uppercase tracking-wider transition-colors inline-flex items-center gap-2 cursor-pointer"
                   >
-                    Simulate Email Verification Link Click
+                    Authorize Verification Link Instantly
                   </button>
                 </div>
               ) : (
@@ -932,7 +1035,7 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
           <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
             <div className="flex items-center gap-3 shrink-0">
               <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold shrink-0 border border-indigo-500/20">
-                <Sparkles className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4" />
               </div>
               <div className="text-left">
                 <div className="text-xs font-bold font-sans tracking-wide">Vendor Comparison Tray</div>
@@ -980,9 +1083,10 @@ export const CompanyProfile: React.FC<CompanyProfileProps> = ({ companySlug, set
             <button 
               onClick={() => {
                 if (compareList.length < 2) {
-                  alert('Please select at least 2 vendors to launch comparison.');
+                  showToast('Please select at least 2 vendors to launch comparison.', 'info');
                 } else {
-                  const sortedList = [...compareList].sort();
+                  const ids = compareList.map(item => typeof item === 'string' ? item : item?.id);
+                  const sortedList = [...ids].sort();
                   const urlPath = sortedList.join('-vs-');
                   setView(`compare/${urlPath}`);
                 }

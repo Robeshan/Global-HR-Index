@@ -1,7 +1,8 @@
 import React from 'react';
 import { 
   BarChart3, Building2, Award, MailOpen, Layers, MessageSquare, 
-  Settings2, HelpCircle, ArrowLeft, CreditCard, ShieldCheck, Bookmark, FileText
+  Settings2, HelpCircle, ArrowLeft, CreditCard, ShieldCheck, Bookmark, FileText,
+  Megaphone, TrendingUp, User
 } from 'lucide-react';
 import { useApp } from '../AppContext';
 
@@ -26,15 +27,24 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     { id: 'saved', label: 'My Saved Favorites', icon: Bookmark },
     { id: 'profile', label: 'Company Profile', icon: Building2 },
     { id: 'services', label: 'Our Services', icon: Layers },
+    { id: 'traffic', label: 'Traffic & Visitor Monitor', icon: TrendingUp },
+    { id: 'ads', label: 'Display Ads Campaigns', icon: Megaphone },
     { id: 'reviews', label: 'Review Hub', icon: MessageSquare },
     { id: 'disputes', label: 'Review Disputes', icon: ShieldCheck },
     { id: 'insights', label: 'Industry Insights (CMS)', icon: FileText },
     { id: 'badges', label: 'Trust Badges', icon: Award },
     { id: 'leads', label: 'Leads Received', icon: MailOpen, premiumOnly: true },
     { id: 'subscription', label: 'Subscription Plan', icon: CreditCard },
-  ] : [
-    { id: 'saved', label: 'My Saved Favorites', icon: Bookmark },
-  ];
+  ] : (
+    currentUser.role === 'Reviewer' ? [
+      { id: 'reviewer-profile', label: 'Reviewer Account', icon: User },
+      { id: 'reviewer-reviews', label: 'My Review History', icon: MessageSquare },
+      { id: 'saved', label: 'My Saved Favorites', icon: Bookmark },
+    ] : [
+      { id: 'saved', label: 'My Saved Favorites', icon: Bookmark },
+      { id: 'claim-profile', label: 'Claim a Vendor Profile', icon: Building2 },
+    ]
+  );
 
   return (
     <aside className="w-full md:w-64 bg-white border-r border-[#E8E5DC] shrink-0 flex flex-col justify-between">

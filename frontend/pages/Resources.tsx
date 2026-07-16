@@ -10,7 +10,7 @@ interface ResourcesProps {
 }
 
 export const Resources: React.FC<ResourcesProps> = ({ initialSlug, setView }) => {
-  const { blogPosts, vendorArticles, companies } = useApp();
+  const { blogPosts, vendorArticles, companies, getCompanyAverageRating } = useApp();
   const [selectedPostSlug, setSelectedPostSlug] = useState<string | undefined>(initialSlug);
 
   const publishedVendorArticles = useMemo(() => {
@@ -114,7 +114,7 @@ export const Resources: React.FC<ResourcesProps> = ({ initialSlug, setView }) =>
                 <span>Research published by {contributingCompany.name}</span>
               </h4>
               <p className="text-xs text-gray-600 leading-normal">
-                This document is a peer-reviewed research brief from a verified Global HR Index listed provider holding an organic rating of <strong>{contributingCompany.rating} ★</strong>.
+                This document is a peer-reviewed research brief from a verified Global HR Index listed provider holding an organic rating of <strong>{getCompanyAverageRating(contributingCompany.id)} ★</strong>.
               </p>
             </div>
             <button 
